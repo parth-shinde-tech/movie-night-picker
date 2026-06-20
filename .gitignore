@@ -1,0 +1,5 @@
+# Secret config — never commit your API key
+.env
+
+# Node dependencies — reinstalled with "npm install", no need to commit
+node_modules/

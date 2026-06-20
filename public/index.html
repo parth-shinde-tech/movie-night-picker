@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Movie Night Picker</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+
+  <div class="container">
+    <header>
+      <h1>🎬 Movie Night Picker</h1>
+      <p class="subtitle">Tell me your mood — I'll find something to watch.</p>
+    </header>
+
+    <!-- Step 1: Mood selector -->
+    <section class="controls">
+      <div class="control-group">
+        <label>What's the vibe?</label>
+        <div class="mood-buttons">
+          <button class="mood-btn" data-mood="light">😄 Light &amp; Fun</button>
+          <button class="mood-btn" data-mood="thriller">😰 Thriller Energy</button>
+          <button class="mood-btn" data-mood="comfort">🫂 Comfort Watch</button>
+          <button class="mood-btn" data-mood="scifi">🚀 Sci-Fi / Mind-Bending</button>
+          <button class="mood-btn" data-mood="action">💥 Action Night</button>
+        </div>
+      </div>
+
+      <!-- Step 2: Time selector -->
+      <div class="control-group">
+        <label>How much time do you have?</label>
+        <div class="time-buttons">
+          <button class="time-btn" data-time="90">Under 90 min</button>
+          <button class="time-btn" data-time="120">~2 hours</button>
+          <button class="time-btn" data-time="any">No limit</button>
+        </div>
+      </div>
+
+      <!-- Main action button -->
+      <button id="suggest-btn" disabled>Pick Something →</button>
+    </section>
+
+    <!-- Results area — hidden until we have suggestions -->
+    <section id="results" class="hidden">
+      <div id="movie-cards"></div>
+      <button id="spin-btn">🎲 Spin Again</button>
+    </section>
+
+    <!-- Loading and error states -->
+    <div id="loading" class="hidden">Finding something good…</div>
+    <div id="error" class="hidden">Something went wrong. Check your API key and try again.</div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
