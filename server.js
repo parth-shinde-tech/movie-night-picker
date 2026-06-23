@@ -1,4 +1,3 @@
-// Load environment variables from .env into process.env
 require("dotenv").config();
 
 const express = require("express");
@@ -7,112 +6,208 @@ const fetch = require("node-fetch");
 const app = express();
 const PORT = 3000;
 
-// Serve everything in the public/ folder as static files (HTML, CSS, JS)
 app.use(express.static("public"));
-
-// Parse incoming JSON request bodies (used when the browser POSTs to /api/suggest)
 app.use(express.json());
 
-// --- Mood → TMDB genre mapping ---
-// TMDB uses numeric IDs for genres. Full list: https://api.themoviedb.org/3/genre/movie/list
+// ── Mood → genre IDs ──
+// TMDB uses numeric genre IDs. Movies and TV share most IDs but not all.
 const MOOD_GENRES = {
-  "light":    [35, 16],       // Comedy, Animation
-  "thriller": [53, 80],       // Thriller, Crime
-  "comfort":  [18, 10749],    // Drama, Romance
-  "scifi":    [878],          // Science Fiction
-  "action":   [28, 12],       // Action, Adventure
+  light:    [35, 16],    // Comedy, Animation
+  thriller: [53, 80],    // Thriller, Crime
+  comfort:  [18, 10749], // Drama, Romance
+  scifi:    [878],       // Science Fiction
+  action:   [28, 12],   // Action, Adventure
 };
 
-// --- Main endpoint: POST /api/suggest ---
-// The browser sends { mood, maxMinutes, exclude } and we return up to 3 movie suggestions.
+// TV genre IDs differ slightly from movies for some categories
+const MOOD_GENRES_TV = {
+  light:    [35, 16],    // Comedy, Animation
+  thriller: [9648, 80],  // Mystery, Crime
+  comfort:  [18, 10749], // Drama, Romance
+  scifi:    [10765],     // Sci-Fi & Fantasy (TV-specific ID)
+  action:   [10759],     // Action & Adventure (TV-specific ID)
+};
+
+// US content certification ordering — used to filter "up to" a rating
+const CERT_ORDER = ["G", "PG", "PG-13", "R", "NC-17"];
+
+// ── POST /api/suggest ──
+// Accepts: mood, maxMinutes, exclude[], format, minRating, maxCert, era, language, context
 app.post("/api/suggest", async (req, res) => {
-  const { mood, maxMinutes, exclude = [] } = req.body;
+  const {
+    mood,
+    maxMinutes,
+    exclude    = [],
+    format     = "movie",   // "movie" | "tv" | "either"
+    minRating  = 6.5,       // quality floor
+    maxCert    = null,      // e.g. "PG-13" — null means no ceiling
+    era        = "any",     // "new" (2015+) | "classic" (pre-2000) | "any"
+    language   = null,      // ISO 639-1 code e.g. "en", "ko", "hi" — null = any
+  } = req.body;
 
-  // Look up the genre IDs for the chosen mood (default to empty = any genre)
-  const genreIds = MOOD_GENRES[mood] || [];
+  const ratingFloor = minRating;
 
-  // Build the TMDB "discover" URL with query parameters
-  // Each parameter is explained below:
-  const params = new URLSearchParams({
-    sort_by: "popularity.desc",          // most popular first
-    "vote_count.gte": 100,               // skip obscure films with few votes
-    "vote_average.gte": 6.5,            // minimum quality threshold
-    with_genres: genreIds.join(","),     // only these genre IDs (comma-separated)
-    // Pick a random page between 1-5 so "spin again" feels fresh
-    page: Math.floor(Math.random() * 5) + 1,
-  });
-
-  // If the user set a time limit, tell TMDB to only return shorter films
-  if (maxMinutes && maxMinutes !== "any") {
-    params.set("with_runtime.lte", maxMinutes);
-  }
+  // When format is "either" we do both calls and merge results
+  const formats = format === "either" ? ["movie", "tv"] : [format];
 
   try {
-    // Call the TMDB discover endpoint
-    const discoverRes = await fetch(
-      `https://api.themoviedb.org/3/discover/movie?${params}`,
-      {
-        headers: {
-          // The Authorization header is how TMDB authenticates us — using our secret token
-          Authorization: `Bearer ${process.env.TMDB_TOKEN}`,
-          "Content-Type": "application/json",
-        },
-      }
+    const allResults = await Promise.all(
+      formats.map((fmt) => fetchFromTMDB(fmt, {
+        mood, maxMinutes, exclude, minRating: ratingFloor,
+        maxCert, era, language,
+      }))
     );
 
-    const data = await discoverRes.json();
+    // Flatten and de-duplicate by id
+    const merged = allResults.flat();
+    const seen = new Set();
+    const deduped = merged.filter((m) => {
+      if (seen.has(m.id)) return false;
+      seen.add(m.id);
+      return true;
+    });
 
-    if (!data.results || data.results.length === 0) {
-      return res.json({ movies: [] });
-    }
-
-    // Filter out any movies the user has already seen this session
-    const filtered = data.results.filter((m) => !exclude.includes(m.id));
-
-    // Pick up to 3 random movies from the filtered results
+    const filtered = deduped.filter((m) => !exclude.includes(m.id));
     const picked = shuffleAndPick(filtered, 3);
 
-    // For each picked movie, fetch the full details to get the runtime
-    // (the discover endpoint doesn't include runtime, only the detail endpoint does)
-    const movies = await Promise.all(
-      picked.map(async (movie) => {
-        const detailRes = await fetch(
-          `https://api.themoviedb.org/3/movie/${movie.id}`,
-          {
-            headers: {
-              Authorization: `Bearer ${process.env.TMDB_TOKEN}`,
-              "Content-Type": "application/json",
-            },
-          }
-        );
-        const detail = await detailRes.json();
-
-        return {
-          id: movie.id,
-          title: movie.title,
-          overview: movie.overview,
-          rating: movie.vote_average.toFixed(1),   // e.g. "7.4"
-          runtime: detail.runtime,                  // in minutes
-          // TMDB poster paths are relative — prepend their image CDN base URL
-          poster: movie.poster_path
-            ? `https://image.tmdb.org/t/p/w500${movie.poster_path}`
-            : null,
-          year: movie.release_date?.slice(0, 4),   // "2019" from "2019-05-30"
-        };
-      })
-    );
+    // Fetch full details (runtime, genres list) for each picked title
+    const movies = await Promise.all(picked.map((m) => fetchDetails(m, format)));
 
     res.json({ movies });
   } catch (err) {
     console.error("TMDB fetch error:", err);
-    res.status(500).json({ error: "Failed to fetch movies from TMDB" });
+    res.status(500).json({ error: "Failed to fetch from TMDB" });
   }
 });
 
-// Helper: shuffle an array and return the first n items
+// ── GET /api/detail/:format/:id ──
+// Returns full detail + cast for the tap-to-detail overlay
+app.get("/api/detail/:format/:id", async (req, res) => {
+  const { format, id } = req.params;
+  const endpoint = format === "tv" ? "tv" : "movie";
+
+  try {
+    const [detailRes, creditsRes] = await Promise.all([
+      tmdbFetch(`/${endpoint}/${id}`),
+      tmdbFetch(`/${endpoint}/${id}/credits`),
+    ]);
+
+    const cast = (creditsRes.cast || [])
+      .slice(0, 6)
+      .map((p) => ({
+        name: p.name,
+        character: p.character,
+        photo: p.profile_path
+          ? `https://image.tmdb.org/t/p/w185${p.profile_path}`
+          : null,
+      }));
+
+    const genres = (detailRes.genres || []).map((g) => g.name);
+
+    res.json({
+      id: detailRes.id,
+      title: detailRes.title || detailRes.name,
+      overview: detailRes.overview,
+      rating: detailRes.vote_average?.toFixed(1),
+      runtime: detailRes.runtime || detailRes.episode_run_time?.[0] || null,
+      year: (detailRes.release_date || detailRes.first_air_date || "").slice(0, 4),
+      poster: detailRes.poster_path
+        ? `https://image.tmdb.org/t/p/w500${detailRes.poster_path}`
+        : null,
+      backdrop: detailRes.backdrop_path
+        ? `https://image.tmdb.org/t/p/w780${detailRes.backdrop_path}`
+        : null,
+      genres,
+      cast,
+      tagline: detailRes.tagline || null,
+    });
+  } catch (err) {
+    console.error("Detail fetch error:", err);
+    res.status(500).json({ error: "Failed to fetch details" });
+  }
+});
+
+// ── Helpers ──
+
+// Make an authenticated GET request to TMDB
+async function tmdbFetch(path, params = {}) {
+  const url = new URL(`https://api.themoviedb.org/3${path}`);
+  Object.entries(params).forEach(([k, v]) => url.searchParams.set(k, v));
+  const res = await fetch(url.toString(), {
+    headers: {
+      Authorization: `Bearer ${process.env.TMDB_TOKEN}`,
+      "Content-Type": "application/json",
+    },
+  });
+  return res.json();
+}
+
+// Discover titles from TMDB for a given format and filter set
+async function fetchFromTMDB(fmt, { mood, maxMinutes, minRating, maxCert, era, language }) {
+  const genreMap = fmt === "tv" ? MOOD_GENRES_TV : MOOD_GENRES;
+  const genreIds = genreMap[mood] || [];
+  const endpoint = fmt === "tv" ? "/discover/tv" : "/discover/movie";
+
+  const params = {
+    sort_by: "popularity.desc",
+    "vote_count.gte": 100,
+    "vote_average.gte": minRating,
+    page: Math.floor(Math.random() * 5) + 1,
+  };
+
+  if (genreIds.length) params.with_genres = genreIds.join(",");
+
+  // Runtime filter (movies only — TV runtimes work differently)
+  if (fmt === "movie" && maxMinutes && maxMinutes !== "any") {
+    params["with_runtime.lte"] = maxMinutes;
+  }
+
+  // Content certification ceiling (US ratings, movies only)
+  if (fmt === "movie" && maxCert && CERT_ORDER.includes(maxCert)) {
+    params.certification_country = "US";
+    params["certification.lte"] = maxCert;
+  }
+
+  // Era filter
+  if (era === "new") {
+    params[fmt === "tv" ? "first_air_date.gte" : "primary_release_date.gte"] = "2015-01-01";
+  } else if (era === "classic") {
+    params[fmt === "tv" ? "first_air_date.lte" : "primary_release_date.lte"] = "1999-12-31";
+  }
+
+  // Language filter — ISO 639-1 code
+  if (language) params.with_original_language = language;
+
+  const data = await tmdbFetch(endpoint, params);
+  return data.results || [];
+}
+
+// Fetch full details for a single title (to get runtime + genre names)
+async function fetchDetails(movie, format) {
+  const isTV = format === "tv";
+  const endpoint = isTV ? "tv" : "movie";
+  const detail = await tmdbFetch(`/${endpoint}/${movie.id}`);
+
+  return {
+    id: movie.id,
+    title: movie.title || movie.name,
+    overview: movie.overview,
+    rating: movie.vote_average?.toFixed(1),
+    runtime: detail.runtime || detail.episode_run_time?.[0] || null,
+    poster: movie.poster_path
+      ? `https://image.tmdb.org/t/p/w500${movie.poster_path}`
+      : null,
+    // Backdrop used for the large featured card in the redesigned UI
+    backdrop: detail.backdrop_path
+      ? `https://image.tmdb.org/t/p/w1280${detail.backdrop_path}`
+      : null,
+    year: (movie.release_date || movie.first_air_date || "").slice(0, 4),
+    format: isTV ? "tv" : "movie",
+  };
+}
+
 function shuffleAndPick(arr, n) {
-  const shuffled = [...arr].sort(() => Math.random() - 0.5);
-  return shuffled.slice(0, n);
+  return [...arr].sort(() => Math.random() - 0.5).slice(0, n);
 }
 
 app.listen(PORT, () => {

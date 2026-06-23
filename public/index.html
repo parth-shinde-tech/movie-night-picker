@@ -3,55 +3,250 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Movie Night Picker</title>
+  <title>CineMatch — Find Your Perfect Movie Tonight</title>
+
+  <!-- Google Fonts: Inter for a premium, modern feel -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet" />
+
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
 
-  <div class="container">
-    <header>
-      <h1>🎬 Movie Night Picker</h1>
-      <p class="subtitle">Tell me your mood — I'll find something to watch.</p>
-    </header>
+<!-- ── Fixed Navigation ── -->
+<nav class="nav">
+  <div class="nav-inner">
+    <div class="nav-logo">
+      <span class="logo-icon">🎬</span>
+      <span class="logo-text">CineMatch</span>
+    </div>
+    <!-- Watchlist button lives in the nav on the new design -->
+    <button id="watchlist-toggle" class="nav-watchlist hidden">
+      ⭐ Watchlist <span class="watchlist-badge" id="watchlist-count">0</span>
+    </button>
+  </div>
+</nav>
 
-    <!-- Step 1: Mood selector -->
-    <section class="controls">
-      <div class="control-group">
-        <label>What's the vibe?</label>
-        <div class="mood-buttons">
-          <button class="mood-btn" data-mood="light">😄 Light &amp; Fun</button>
-          <button class="mood-btn" data-mood="thriller">😰 Thriller Energy</button>
-          <button class="mood-btn" data-mood="comfort">🫂 Comfort Watch</button>
-          <button class="mood-btn" data-mood="scifi">🚀 Sci-Fi / Mind-Bending</button>
-          <button class="mood-btn" data-mood="action">💥 Action Night</button>
+<!-- ── Cinematic Hero ── -->
+<section class="hero">
+  <!-- Layered gradient background — gives a deep, cinematic feel -->
+  <div class="hero-glow" id="hero-glow"></div>
+  <div class="hero-content">
+    <div class="hero-eyebrow">
+      <span class="eyebrow-dot"></span>
+      Personalized movie recommendations
+    </div>
+    <h1 class="hero-title">
+      Find your next<br>
+      <span class="hero-title-accent">favorite movie.</span>
+    </h1>
+    <p class="hero-sub">
+      Tell us your mood — we'll surface the perfect pick from thousands of titles in seconds.
+    </p>
+  </div>
+  <!-- Fades the hero into the page background -->
+  <div class="hero-fade"></div>
+</section>
+
+<!-- ── Main Content ── -->
+<main class="main">
+
+  <!-- ① Mood Selection — content-first, large visual cards -->
+  <section class="section">
+    <div class="section-header">
+      <h2 class="section-title">What are you in the mood for tonight?</h2>
+    </div>
+    <!-- Each card uses data-mood to map to TMDB genres in app.js -->
+    <div class="mood-grid" id="mood-grid">
+
+      <button class="mood-card" data-mood="light">
+        <div class="mood-card-bg mood-bg-light"></div>
+        <div class="mood-card-content">
+          <div class="mood-icon">😄</div>
+          <div class="mood-name">Feel Good</div>
+          <div class="mood-tag">Light &amp; fun entertainment</div>
+        </div>
+      </button>
+
+      <button class="mood-card" data-mood="thriller">
+        <div class="mood-card-bg mood-bg-thriller"></div>
+        <div class="mood-card-content">
+          <div class="mood-icon">😱</div>
+          <div class="mood-name">Edge of Your Seat</div>
+          <div class="mood-tag">Tense thrillers &amp; suspense</div>
+        </div>
+      </button>
+
+      <button class="mood-card" data-mood="comfort">
+        <div class="mood-card-bg mood-bg-comfort"></div>
+        <div class="mood-card-content">
+          <div class="mood-icon">🫂</div>
+          <div class="mood-name">Comfort Watch</div>
+          <div class="mood-tag">Warm &amp; emotional stories</div>
+        </div>
+      </button>
+
+      <button class="mood-card" data-mood="scifi">
+        <div class="mood-card-bg mood-bg-scifi"></div>
+        <div class="mood-card-content">
+          <div class="mood-icon">🚀</div>
+          <div class="mood-name">Sci-Fi Adventure</div>
+          <div class="mood-tag">Epic worlds &amp; big ideas</div>
+        </div>
+      </button>
+
+      <button class="mood-card" data-mood="action">
+        <div class="mood-card-bg mood-bg-action"></div>
+        <div class="mood-card-content">
+          <div class="mood-icon">💥</div>
+          <div class="mood-name">Action Night</div>
+          <div class="mood-tag">High-octane &amp; adrenaline</div>
+        </div>
+      </button>
+
+    </div>
+  </section>
+
+  <!-- ② Secondary Controls — format and time are secondary, not primary -->
+  <section class="section controls-section">
+    <div class="controls-grid">
+
+      <div class="control-col">
+        <label class="control-label">How would you like to watch?</label>
+        <div class="pill-row" id="format-buttons">
+          <button class="pill active" data-format="movie">🎬 Movies</button>
+          <button class="pill" data-format="tv">📺 TV Shows</button>
+          <button class="pill" data-format="either">✨ Either</button>
         </div>
       </div>
 
-      <!-- Step 2: Time selector -->
-      <div class="control-group">
-        <label>How much time do you have?</label>
-        <div class="time-buttons">
-          <button class="time-btn" data-time="90">Under 90 min</button>
-          <button class="time-btn" data-time="120">~2 hours</button>
-          <button class="time-btn" data-time="any">No limit</button>
+      <div class="control-col">
+        <label class="control-label">How much time do you have?</label>
+        <!-- "No limit" is pre-selected — users don't have to pick time -->
+        <div class="pill-row" id="time-buttons">
+          <button class="pill" data-time="90">Under 90 min</button>
+          <button class="pill" data-time="120">~2 hours</button>
+          <button class="pill active" data-time="any">No limit</button>
         </div>
       </div>
 
-      <!-- Main action button -->
-      <button id="suggest-btn" disabled>Pick Something →</button>
-    </section>
+    </div>
 
-    <!-- Results area — hidden until we have suggestions -->
-    <section id="results" class="hidden">
-      <div id="movie-cards"></div>
-      <button id="spin-btn">🎲 Spin Again</button>
-    </section>
+    <!-- Advanced filters are hidden by default — they're not the focus -->
+    <button class="filters-link" id="filters-toggle" aria-expanded="false">
+      <span>⚙</span> Advanced filters
+      <span class="toggle-arrow">›</span>
+    </button>
 
-    <!-- Loading and error states -->
-    <div id="loading" class="hidden">Finding something good…</div>
-    <div id="error" class="hidden">Something went wrong. Check your API key and try again.</div>
+    <div class="advanced-filters hidden" id="advanced-filters">
+      <div class="adv-grid">
+
+        <div class="control-col">
+          <label class="control-label">Quality</label>
+          <div class="pill-row" id="quality-buttons">
+            <button class="pill active" data-quality="6.5">⭐ Well-rated only (6.5+)</button>
+            <button class="pill" data-quality="0">Show everything</button>
+          </div>
+        </div>
+
+        <div class="control-col">
+          <label class="control-label">Content rating ceiling</label>
+          <div class="pill-row" id="cert-buttons">
+            <button class="pill active" data-cert="null">Any</button>
+            <button class="pill" data-cert="PG">PG</button>
+            <button class="pill" data-cert="PG-13">PG-13</button>
+            <button class="pill" data-cert="R">R &amp; below</button>
+          </div>
+        </div>
+
+        <div class="control-col">
+          <label class="control-label">Era</label>
+          <div class="pill-row" id="era-buttons">
+            <button class="pill active" data-era="any">Any era</button>
+            <button class="pill" data-era="new">🆕 New (2015+)</button>
+            <button class="pill" data-era="classic">📼 Classic (pre-2000)</button>
+          </div>
+        </div>
+
+        <div class="control-col">
+          <label class="control-label">Language</label>
+          <div class="pill-row" id="lang-buttons">
+            <button class="pill active" data-lang="null">Any</button>
+            <button class="pill" data-lang="en">🇺🇸 English</button>
+            <button class="pill" data-lang="ko">🇰🇷 Korean</button>
+            <button class="pill" data-lang="hi">🇮🇳 Hindi</button>
+            <button class="pill" data-lang="ja">🇯🇵 Japanese</button>
+            <button class="pill" data-lang="fr">🇫🇷 French</button>
+            <button class="pill" data-lang="es">🇪🇸 Spanish</button>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </section>
+
+  <!-- ③ CTA — prominent, mood-gated -->
+  <div class="cta-wrap">
+    <button id="suggest-btn" class="cta-btn" disabled>
+      <span class="cta-text">Select a mood to continue</span>
+      <span class="cta-arrow">→</span>
+    </button>
   </div>
 
-  <script src="app.js"></script>
+  <!-- ④ Loading skeletons — injected by JS when fetching -->
+  <div id="loading" class="hidden"></div>
+
+  <!-- ⑤ Error message -->
+  <div id="error" class="hidden"></div>
+
+  <!-- ⑥ Results — shown after fetch completes -->
+  <section id="results" class="hidden results-section">
+    <div class="results-header">
+      <div class="results-header-left">
+        <!-- Personalized mood label, e.g. "Great choice for a Friday night" -->
+        <div class="results-eyebrow" id="results-label">Based on your mood</div>
+        <h2 class="results-title">Tonight's Pick</h2>
+      </div>
+      <button id="spin-btn" class="spin-btn">🎲 Try other picks</button>
+    </div>
+
+    <!-- Featured card: large, cinematic — first result -->
+    <div id="featured-card" class="featured-card-wrap"></div>
+
+    <!-- Secondary picks: compact horizontal scroll row -->
+    <div id="more-picks" class="hidden">
+      <h3 class="more-title">More picks for tonight</h3>
+      <div class="scroll-row" id="movie-cards"></div>
+    </div>
+  </section>
+
+  <!-- ⑦ Watchlist panel — shown when toggle is clicked -->
+  <section id="watchlist-section" class="hidden results-section">
+    <div class="results-header">
+      <div class="results-header-left">
+        <h2 class="results-title">Your Watchlist</h2>
+      </div>
+      <button id="clear-watchlist-btn" class="ghost-btn">Clear all</button>
+    </div>
+    <div class="scroll-row" id="watchlist-cards"></div>
+  </section>
+
+</main>
+
+<!-- ── Detail Overlay — slides up from bottom ── -->
+<div id="detail-overlay" class="hidden" role="dialog" aria-modal="true">
+  <div class="detail-backdrop" id="detail-backdrop"></div>
+  <div class="detail-sheet">
+    <button class="detail-close" id="detail-close" aria-label="Close">✕</button>
+    <div id="detail-content"><!-- filled by JS --></div>
+    <div class="detail-actions">
+      <button id="detail-spin" class="btn-ghost">🎲 Not this one</button>
+      <button id="detail-save" class="btn-accent">⭐ Save to watchlist</button>
+    </div>
+  </div>
+</div>
+
+<script src="app.js"></script>
 </body>
 </html>
